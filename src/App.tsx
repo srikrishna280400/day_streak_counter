@@ -172,6 +172,7 @@ function syncDataToServer(data: StreakData): void {
 
 const App: React.FC = () => {
   const [data, setData] = useState<StreakData>(emptyData);
+  const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedHour, setSelectedHour] = useState<string>("0");
@@ -196,9 +197,14 @@ const App: React.FC = () => {
     new Date().getMonth(),
   );
 
-  // Load from server on first mount
+  // Load from server on first mount — only sync back after load completes
   useEffect(() => {
-    loadStreakData().then(setData);
+    let mounted = true;
+    loadStreakData().then((serverData) => {
+      if (!mounted) return;
+      setData(serverData);
+      setLoaded(true);
+    });
     setSelectedDate(
       isoFor(
         new Date().getFullYear(),
@@ -206,13 +212,17 @@ const App: React.FC = () => {
         new Date().getDate(),
       ),
     );
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  // Persist to server whenever data changes
+  // Persist to server whenever data changes — never before initial load completes
   useEffect(() => {
+    if (!loaded) return;
     if (!data.currentStart && data.records.length === 0) return;
     syncDataToServer(data);
-  }, [data]);
+  }, [data, loaded]);
 
   // Periodic sync while streak is running
   useEffect(() => {
@@ -776,7 +786,9 @@ const App: React.FC = () => {
           </div>
 
           {/* Monthly breakdown — past months keep their counts */}
-          <div className="section-title section-title--breakdown">Monthly Breakdown</div>
+          <div className="section-title section-title--breakdown">
+            Monthly Breakdown
+          </div>
           <div className="cumulative-row monthly-breakdown">
             {monthlyBreakdown.length === 0 ? (
               <div className="cumulative-cell">
