@@ -220,6 +220,7 @@ const App: React.FC = () => {
   // Persist to server whenever data changes — never before initial load completes
   useEffect(() => {
     if (!loaded) return;
+    // Never wipe: only sync if there's actual data to persist
     if (!data.currentStart && data.records.length === 0) return;
     syncDataToServer(data);
   }, [data, loaded]);

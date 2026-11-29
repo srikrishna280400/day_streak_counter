@@ -36,14 +36,66 @@ app.get('/api/streak', (req, res) => {
   }
 });
 
-// API: Save streak data
+// API: Save streak data — anti-wipe: never clobber existing records with empty frontend state
 app.post('/api/streak', (req, res) => {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(DATA_FILE, JSON.stringify(req.body, null, 2));
-    console.log('✅ Streak data saved:', new Date().toISOString());
+
+    // Read existing data
+    let existing = {
+      records: [],
+      currentStart: null,
+      cumulativeMonthly: {},
+      cumulativeYearly: {},
+      updatedAt: 0,
+    };
+    if (fs.existsSync(DATA_FILE)) {
+      try {
+        existing = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+      } catch {}
+    }
+
+    const incoming = req.body || {};
+
+    // Anti-wipe: if frontend sends empty records but server has history, keep server history
+    // This prevents mount-race or stale-tab POSTs from wiping history
+    const mergedRecords =
+      incoming.records &&
+      incoming.records.length > 0
+        ? incoming.records
+        : existing.records || [];
+
+    // Update currentStart from incoming (live streak state)
+    const mergedCurrentStart =
+      incoming.currentStart !== undefined ? incoming.currentStart : existing.currentStart;
+
+    // Merge cumulative counts (take max so counts never decrease from stale frontend data)
+    const mergedMonthly = { ...existing.cumulativeMonthly };
+    const mergedYearly = { ...existing.cumulativeYearly };
+    Object.entries(incoming.cumulativeMonthly || {}).forEach(([k, v]) => {
+      mergedMonthly[k] = Math.max(mergedMonthly[k] || 0, v);
+    });
+    Object.entries(incoming.cumulativeYearly || {}).forEach(([k, v]) => {
+      mergedYearly[k] = Math.max(mergedYearly[k] || 0, v);
+    });
+
+    const merged = {
+      records: mergedRecords,
+      currentStart: mergedCurrentStart,
+      cumulativeMonthly: mergedMonthly,
+      cumulativeYearly: mergedYearly,
+      updatedAt: Date.now(),
+    };
+
+    fs.writeFileSync(DATA_FILE, JSON.stringify(merged, null, 2));
+    console.log(
+      '✅ Streak data saved:',
+      mergedRecords.length,
+      'records, currentStart:',
+      mergedCurrentStart,
+    );
     return res.json({ success: true, message: 'Streak data saved' });
   } catch (error) {
     console.error('❌ Failed to save streak data:', error);
