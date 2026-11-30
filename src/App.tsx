@@ -47,7 +47,7 @@ const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const HOUR_SLOTS = Array.from({ length: 24 }, (_, h) => {
   const suffix = h < 12 ? "AM" : "PM";
   const twelve = h % 12 === 0 ? 12 : h % 12;
-  return `${twelve}${suffix}`;
+  return `${twelve} ${suffix}`;
 });
 const QUARTER_SLOTS = [":00", ":15", ":30", ":45"];
 
@@ -698,7 +698,7 @@ const App: React.FC = () => {
                                     setEndDate(
                                       isoFor(endPickerYear, endPickerMonth, d),
                                     );
-                                    setShowEndPicker(false);
+                                    setShowEndCalendar(false);
                                   }}
                                 >
                                   {d}
