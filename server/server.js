@@ -59,13 +59,15 @@ app.post('/api/streak', (req, res) => {
 
     const incoming = req.body || {};
 
-    // Anti-wipe: if frontend sends empty records but server has history, keep server history
-    // This prevents mount-race or stale-tab POSTs from wiping history
-    const mergedRecords =
-      incoming.records &&
-      incoming.records.length > 0
-        ? incoming.records
-        : existing.records || [];
+    // Anti-wipe: never replace records with an empty array.
+    // A mount-race or stale-tab POST sends records: [] — we must not wipe server history.
+    // Only replace records when frontend explicitly sends non-empty records.
+    let mergedRecords;
+    if (incoming.records && incoming.records.length > 0) {
+      mergedRecords = incoming.records;
+    } else {
+      mergedRecords = existing.records || [];
+    }
 
     // Update currentStart from incoming (live streak state)
     const mergedCurrentStart =
