@@ -4,9 +4,15 @@ import { Pool } from "pg";
 let pool;
 function getPool() {
   if (!pool) {
+    let url = process.env.DATABASE_URL || "";
+    // Ensure SSL is required (Neon mandates it). Append if the URL has no sslmode.
+    if (url && !/sslmode=/.test(url)) {
+      url += url.includes("?") ? "&sslmode=require" : "?sslmode=require";
+    }
     pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: true,
+      connectionString: url,
+      // Let the connection string's sslmode govern TLS; pooled (6543) and
+      // direct (5432) URLs both work with this config.
       max: 1,
     });
   }
@@ -93,7 +99,12 @@ export default async function handler(req, res) {
 
     return res.status(405).json({ error: "Method not allowed" });
   } catch (error) {
-    console.error("❌ streak handler error:", error);
-    return res.status(500).json({ error: "Database error" });
+    // Temporary: return the real error so we can see the exact DB failure
+    return res.status(500).json({
+      error: "Database error",
+      detail: String(error && error.message ? error.message : error),
+      code: error && error.code ? error.code : undefined,
+      hasDbUrl: Boolean(process.env.DATABASE_URL),
+    });
   }
 }
