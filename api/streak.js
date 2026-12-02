@@ -4,15 +4,19 @@ import { Pool } from "pg";
 let pool;
 function getPool() {
   if (!pool) {
-    let url = process.env.DATABASE_URL || "";
+    // Neon's Vercel integration injects the URL with a marketplace prefix:
+    // STREAK_COUNTER_DATABASE_URL. Fall back through all known variants.
+    const url =
+      process.env.STREAK_COUNTER_DATABASE_URL ||
+      process.env.POSTGRES_URL ||
+      process.env.DATABASE_URL ||
+      "";
     // Ensure SSL is required (Neon mandates it). Append if the URL has no sslmode.
     if (url && !/sslmode=/.test(url)) {
       url += url.includes("?") ? "&sslmode=require" : "?sslmode=require";
     }
     pool = new Pool({
       connectionString: url,
-      // Let the connection string's sslmode govern TLS; pooled (6543) and
-      // direct (5432) URLs both work with this config.
       max: 1,
     });
   }
@@ -104,7 +108,7 @@ export default async function handler(req, res) {
       error: "Database error",
       detail: String(error && error.message ? error.message : error),
       code: error && error.code ? error.code : undefined,
-      hasDbUrl: Boolean(process.env.DATABASE_URL),
+      hasDbUrl: Boolean(process.env.STREAK_COUNTER_DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL),
     });
   }
 }
