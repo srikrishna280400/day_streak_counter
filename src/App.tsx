@@ -347,6 +347,15 @@ const App: React.FC = () => {
     }));
   }, [data.cumulativeMonthly]);
 
+  // Yearly breakdown — every year that has at least one reset (past + current)
+  const yearlyBreakdown = useMemo(() => {
+    const keys = Object.keys(data.cumulativeYearly).sort().reverse();
+    return keys.map((key) => ({
+      key,
+      count: data.cumulativeYearly[key],
+    }));
+  }, [data.cumulativeYearly]);
+
   const dateCells = useMemo(() => {
     const first = new Date(pickerYear, pickerMonth, 1);
     const daysInMonth = new Date(pickerYear, pickerMonth + 1, 0).getDate();
@@ -800,6 +809,25 @@ const App: React.FC = () => {
                 <div key={m.key} className="cumulative-cell">
                   <div className="cumulative-label">{m.key}</div>
                   <div className="cumulative-value">{m.count}</div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Yearly breakdown — past years keep their counts forever */}
+          <div className="section-title section-title--breakdown">
+            Yearly Breakdown
+          </div>
+          <div className="cumulative-row monthly-breakdown">
+            {yearlyBreakdown.length === 0 ? (
+              <div className="cumulative-cell">
+                <div className="cumulative-label">No resets yet</div>
+              </div>
+            ) : (
+              yearlyBreakdown.map((y) => (
+                <div key={y.key} className="cumulative-cell">
+                  <div className="cumulative-label">{y.key}</div>
+                  <div className="cumulative-value">{y.count}</div>
                 </div>
               ))
             )}
