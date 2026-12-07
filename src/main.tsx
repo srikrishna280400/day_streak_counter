@@ -1,7 +1,9 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import "./index.css";
+import "./tokens.css";
+import "./base.css";
+import "./App.css";
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker

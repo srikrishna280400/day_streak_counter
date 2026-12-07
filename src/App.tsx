@@ -170,9 +170,12 @@ function syncDataToServer(data: StreakData): void {
   console.log("✅ Synced streak data to server");
 }
 
+type View = "track" | "stats" | "history";
+
 const App: React.FC = () => {
   const [data, setData] = useState<StreakData>(emptyData);
   const [loaded, setLoaded] = useState(false);
+  const [view, setView] = useState<View>("track");
   const [now, setNow] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedHour, setSelectedHour] = useState<string>("0");
@@ -356,6 +359,12 @@ const App: React.FC = () => {
     }));
   }, [data.cumulativeYearly]);
 
+  // Display-only formatter: "2026-11" → "Nov 2026". Keys are untouched.
+  const formatMonthKey = (k: string) => {
+    const m = MONTHS[Number(k.slice(5, 7)) - 1];
+    return m ? `${m} ${k.slice(0, 4)}` : k;
+  };
+
   const dateCells = useMemo(() => {
     const first = new Date(pickerYear, pickerMonth, 1);
     const daysInMonth = new Date(pickerYear, pickerMonth + 1, 0).getDate();
@@ -400,37 +409,44 @@ const App: React.FC = () => {
   return (
     <div className="container">
       <div className="card">
-        <h1 className="title">Streak Tracker</h1>
+        <header className="app-header">
+          <h1 className="title">Streak Tracker</h1>
+          <div className="app-header__slot" />
+        </header>
 
-        {/* Live counter */}
-        <div className={`current-section ${isRunning ? "is-running" : ""}`}>
-          <div className="stat-label">
-            {isRunning ? "Active Streak" : "No Active Streak"}
+        {/* ===== Track view: live counter + pickers + actions ===== */}
+        <section hidden={view !== "track"}>
+          {/* Live counter */}
+          <div
+            className={`current-section ${isRunning ? "is-running" : ""} ${loaded ? "" : "is-loading"}`}
+          >
+            <div className="stat-label status">
+              <span className="status-dot" aria-hidden="true" />
+              {isRunning ? "Active streak" : "No active streak"}
+            </div>
+            <div className="stat-value mono" role="timer" aria-live="off">
+              {isRunning ? formatDuration(currentSeconds) : "--:--"}
+            </div>
+            <div className="timestamp">
+              {isRunning && data.currentStart
+                ? `Started ${toIST(new Date(data.currentStart))}`
+                : "Pick a date+time below, then press Start"}
+            </div>
           </div>
-          <div className="stat-value mono">
-            {isRunning ? formatDuration(currentSeconds) : "--:--:--"}
-          </div>
-          <div className="timestamp">
-            {isRunning && data.currentStart
-              ? `Started ${toIST(new Date(data.currentStart))}`
-              : "Pick a date+time below, then press Start"}
-          </div>
-        </div>
 
-        {/* Date/time slot selection */}
-        <div className="slot-section">
-          <label className="slot-label">Start at</label>
+          {/* Date/time slot selection */}
+          <fieldset className="slot-section">
+            <legend className="slot-label">Start at</legend>
 
           {/* Date trigger - toggle dropdown on/off */}
           <button
             type="button"
             className={`date-trigger ${showDatePicker ? "open" : ""}`}
             onClick={() => setShowDatePicker(!showDatePicker)}
+            aria-expanded={showDatePicker}
+            aria-haspopup="dialog"
           >
             <span className="date-trigger-text">{selectedDisplay}</span>
-            <span className="date-trigger-chevron">
-              {showDatePicker ? "▲" : "▾"}
-            </span>
           </button>
 
           {/* Picker panel */}
@@ -445,6 +461,7 @@ const App: React.FC = () => {
                         type="button"
                         className="nav-btn"
                         onClick={() => setPickerYear((y) => y - 1)}
+                        aria-label="Previous year"
                       >
                         ‹
                       </button>
@@ -452,6 +469,7 @@ const App: React.FC = () => {
                         type="button"
                         className="nav-btn"
                         onClick={() => setPickerYear((y) => y + 1)}
+                        aria-label="Next year"
                       >
                         ›
                       </button>
@@ -480,6 +498,7 @@ const App: React.FC = () => {
                       type="button"
                       className="nav-btn back"
                       onClick={() => setPickerView("months")}
+                      aria-label="Back to months"
                     >
                       ←
                     </button>
@@ -495,6 +514,7 @@ const App: React.FC = () => {
                           setPickerYear(d.getFullYear());
                           setPickerMonth(d.getMonth());
                         }}
+                        aria-label="Previous month"
                       >
                         ‹
                       </button>
@@ -506,6 +526,7 @@ const App: React.FC = () => {
                           setPickerYear(d.getFullYear());
                           setPickerMonth(d.getMonth());
                         }}
+                        aria-label="Next month"
                       >
                         ›
                       </button>
@@ -531,6 +552,9 @@ const App: React.FC = () => {
                             setSelectedDate(isoFor(pickerYear, pickerMonth, d));
                             setShowDatePicker(false);
                           }}
+                          aria-label={`${d} ${MONTHS[pickerMonth]} ${pickerYear}`}
+                          aria-pressed={isoFor(pickerYear, pickerMonth, d) === selectedDate}
+                          aria-current={isoFor(pickerYear, pickerMonth, d) === todayIso ? "date" : undefined}
                         >
                           {d}
                         </button>
@@ -548,6 +572,7 @@ const App: React.FC = () => {
               value={selectedHour}
               onChange={(e) => setSelectedHour(e.target.value)}
               className="slot-input"
+              aria-label="Start hour"
             >
               {HOUR_SLOTS.map((label, i) => (
                 <option key={i} value={String(i)}>
@@ -559,6 +584,7 @@ const App: React.FC = () => {
               value={selectedMinute}
               onChange={(e) => setSelectedMinute(e.target.value)}
               className="slot-input"
+              aria-label="Start minute"
             >
               {QUARTER_SLOTS.map((label, i) => (
                 <option key={i} value={String(i * 15)}>
@@ -567,13 +593,13 @@ const App: React.FC = () => {
               ))}
             </select>
           </div>
-        </div>
+          </fieldset>
 
         {/* Actions */}
         <div className="buttons">
           {!isRunning ? (
             <button onClick={handleStart} className="btn btn-start">
-              Start Streak
+              Start streak
             </button>
           ) : (
             <>
@@ -581,23 +607,23 @@ const App: React.FC = () => {
                 onClick={() => setShowEndPicker(!showEndPicker)}
                 className="btn btn-reset"
               >
-                Reset Streak (broken)
+                Reset streak
               </button>
               {showEndPicker && (
                 <div className="end-picker-section">
-                  <label className="slot-label">End at</label>
+                  <fieldset className="slot-section">
+                    <legend className="slot-label">End at</legend>
 
-                  {/* End date trigger - toggles only the calendar grid */}
-                  <button
-                    type="button"
-                    className={`date-trigger ${showEndCalendar ? "open" : ""}`}
-                    onClick={() => setShowEndCalendar(!showEndCalendar)}
-                  >
-                    <span className="date-trigger-text">{endDateDisplay}</span>
-                    <span className="date-trigger-chevron">
-                      {showEndCalendar ? "▲" : "▾"}
-                    </span>
-                  </button>
+                    {/* End date trigger - toggles only the calendar grid */}
+                    <button
+                      type="button"
+                      className={`date-trigger ${showEndCalendar ? "open" : ""}`}
+                      onClick={() => setShowEndCalendar(!showEndCalendar)}
+                      aria-expanded={showEndCalendar}
+                      aria-haspopup="dialog"
+                    >
+                      <span className="date-trigger-text">{endDateDisplay}</span>
+                    </button>
 
                   {/* End date picker panel */}
                   {showEndCalendar && (
@@ -667,6 +693,7 @@ const App: React.FC = () => {
                                   setEndPickerYear(d.getFullYear());
                                   setEndPickerMonth(d.getMonth());
                                 }}
+                                aria-label="Previous month"
                               >
                                 ‹
                               </button>
@@ -682,6 +709,7 @@ const App: React.FC = () => {
                                   setEndPickerYear(d.getFullYear());
                                   setEndPickerMonth(d.getMonth());
                                 }}
+                                aria-label="Next month"
                               >
                                 ›
                               </button>
@@ -709,6 +737,9 @@ const App: React.FC = () => {
                                     );
                                     setShowEndCalendar(false);
                                   }}
+                                  aria-label={`${d} ${MONTHS[endPickerMonth]} ${endPickerYear}`}
+                                  aria-pressed={isoFor(endPickerYear, endPickerMonth, d) === endDate}
+                                  aria-current={isoFor(endPickerYear, endPickerMonth, d) === todayIso ? "date" : undefined}
                                 >
                                   {d}
                                 </button>
@@ -726,6 +757,7 @@ const App: React.FC = () => {
                       value={endHour}
                       onChange={(e) => setEndHour(e.target.value)}
                       className="slot-input"
+                      aria-label="End hour"
                     >
                       {HOUR_SLOTS.map((label, i) => (
                         <option key={i} value={String(i)}>
@@ -737,6 +769,7 @@ const App: React.FC = () => {
                       value={endMinute}
                       onChange={(e) => setEndMinute(e.target.value)}
                       className="slot-input"
+                      aria-label="End minute"
                     >
                       {QUARTER_SLOTS.map((label, i) => (
                         <option key={i} value={String(i * 15)}>
@@ -745,154 +778,178 @@ const App: React.FC = () => {
                       ))}
                     </select>
                   </div>
+                  </fieldset>
 
                   <button
                     onClick={handleResetWithEnd}
-                    className="btn btn-start"
+                    className="btn btn-danger"
                   >
-                    Confirm Reset
+                    Confirm reset
                   </button>
                 </div>
               )}
             </>
           )}
         </div>
+        </section>
 
-        {/* Last streak */}
-        {lastRecord && (
-          <div className="last-streak">
-            <div className="stat-label">Last Streak</div>
-            <div className="stat-value">
-              {formatDuration(
-                elapsedSeconds(
-                  lastRecord.startDate,
-                  new Date(lastRecord.endDate),
-                ),
-              )}
-            </div>
-            <div className="timestamp">
-              {toIST(new Date(lastRecord.startDate))} →{" "}
-              {toIST(new Date(lastRecord.endDate))}
-            </div>
-          </div>
-        )}
-
-        {/* Cumulative resets */}
-        <div className="cumulative-section">
-          <h3 className="section-title">Cumulative Resets</h3>
-          <div className="cumulative-row">
-            <div className="cumulative-cell">
-              <div className="cumulative-label">This Month</div>
-              <div className="cumulative-value">
-                {data.cumulativeMonthly[currentMonth] || 0}
+        {/* ===== History view: last streak + past streaks ===== */}
+        <section hidden={view !== "history"}>
+          {/* Last streak */}
+          {lastRecord && (
+            <div className="last-streak">
+              <div className="stat-label">Last streak</div>
+              <div className="stat-value">
+                {formatDuration(
+                  elapsedSeconds(
+                    lastRecord.startDate,
+                    new Date(lastRecord.endDate),
+                  ),
+                )}
               </div>
-            </div>
-            <div className="cumulative-cell">
-              <div className="cumulative-label">This Year</div>
-              <div className="cumulative-value">
-                {data.cumulativeYearly[currentYear] || 0}
+              <div className="timestamp">
+                {toIST(new Date(lastRecord.startDate))} →{" "}
+                {toIST(new Date(lastRecord.endDate))}
               </div>
-            </div>
-          </div>
-
-          {/* Monthly breakdown — past months keep their counts */}
-          <div className="section-title section-title--breakdown">
-            Monthly Breakdown
-          </div>
-          <div className="cumulative-row monthly-breakdown">
-            {monthlyBreakdown.length === 0 ? (
-              <div className="cumulative-cell">
-                <div className="cumulative-label">No resets yet</div>
-              </div>
-            ) : (
-              monthlyBreakdown.map((m) => (
-                <div key={m.key} className="cumulative-cell">
-                  <div className="cumulative-label">{m.key}</div>
-                  <div className="cumulative-value">{m.count}</div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Yearly breakdown — past years keep their counts forever */}
-          <div className="section-title section-title--breakdown">
-            Yearly Breakdown
-          </div>
-          <div className="cumulative-row monthly-breakdown">
-            {yearlyBreakdown.length === 0 ? (
-              <div className="cumulative-cell">
-                <div className="cumulative-label">No resets yet</div>
-              </div>
-            ) : (
-              yearlyBreakdown.map((y) => (
-                <div key={y.key} className="cumulative-cell">
-                  <div className="cumulative-label">{y.key}</div>
-                  <div className="cumulative-value">{y.count}</div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* History */}
-        <div className="records-section">
-          <h3 className="section-title">
-            Past Streaks{" "}
-            {sortedRecords.length > 0 && (
-              <span className="count">({sortedRecords.length})</span>
-            )}
-          </h3>
-          {sortedRecords.length === 0 ? (
-            <p className="no-records">No past streaks yet</p>
-          ) : (
-            <div className="records-list">
-              {sortedRecords.map((record) => (
-                <div key={record.id} className="record-item">
-                  <div className="record-info">
-                    <div className="record-duration mono">
-                      {formatDuration(
-                        elapsedSeconds(
-                          record.startDate,
-                          new Date(record.endDate),
-                        ),
-                      )}
-                    </div>
-                    <div className="record-range">
-                      {toIST(new Date(record.startDate))} →{" "}
-                      {toIST(new Date(record.endDate))}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleDelete(record.id)}
-                    className="btn-delete"
-                    title="Delete streak"
-                    aria-label="Delete streak"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="3 6 5 6 21 6"></polyline>
-                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                      <line x1="10" y1="11" x2="10" y2="17"></line>
-                      <line x1="14" y1="11" x2="14" y2="17"></line>
-                    </svg>
-                  </button>
-                </div>
-              ))}
             </div>
           )}
-        </div>
+
+          {/* History */}
+          <div className="records-section">
+            <h3 className="section-title">
+              Past streaks{" "}
+              {sortedRecords.length > 0 && (
+                <span className="count">({sortedRecords.length})</span>
+              )}
+            </h3>
+            {sortedRecords.length === 0 ? (
+              <p className="no-records">No past streaks yet</p>
+            ) : (
+              <div className="records-list">
+                {sortedRecords.map((record) => (
+                  <div key={record.id} className="record-item">
+                    <div className="record-info">
+                      <div className="record-duration mono">
+                        {formatDuration(
+                          elapsedSeconds(
+                            record.startDate,
+                            new Date(record.endDate),
+                          ),
+                        )}
+                      </div>
+                      <div className="record-range">
+                        {toIST(new Date(record.startDate))} →{" "}
+                        {toIST(new Date(record.endDate))}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleDelete(record.id)}
+                      className="btn-delete"
+                      title="Delete streak"
+                      aria-label="Delete streak"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2 2v2"></path>
+                        <line x1="10" y1="11" x2="10" y2="17"></line>
+                        <line x1="14" y1="11" x2="14" y2="17"></line>
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ===== Stats view: cumulative resets + breakdowns ===== */}
+        <section hidden={view !== "stats"}>
+          <div className="cumulative-section">
+            <h3 className="section-title">Cumulative resets</h3>
+            <div className="cumulative-row">
+              <div className="cumulative-cell">
+                <div className="cumulative-label">This month</div>
+                <div className="cumulative-value">
+                  {data.cumulativeMonthly[currentMonth] || 0}
+                </div>
+              </div>
+              <div className="cumulative-cell">
+                <div className="cumulative-label">This year</div>
+                <div className="cumulative-value">
+                  {data.cumulativeYearly[currentYear] || 0}
+                </div>
+              </div>
+            </div>
+
+            {/* Monthly breakdown — collapsible; keys are year-prefixed so
+                past years' months stay listed forever */}
+            <details className="disclosure">
+              <summary className="section-title">Monthly breakdown</summary>
+              {monthlyBreakdown.length === 0 ? (
+                <p className="no-records">No resets yet</p>
+              ) : (
+                <ul className="stat-rows">
+                  {monthlyBreakdown.map((m) => (
+                    <li key={m.key}>
+                      <span>{formatMonthKey(m.key)}</span>
+                      <span className="mono">{m.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+
+            {/* Yearly breakdown — past years keep their counts forever */}
+            <details className="disclosure">
+              <summary className="section-title">Yearly breakdown</summary>
+              {yearlyBreakdown.length === 0 ? (
+                <p className="no-records">No resets yet</p>
+              ) : (
+                <ul className="stat-rows">
+                  {yearlyBreakdown.map((y) => (
+                    <li key={y.key}>
+                      <span>{y.key}</span>
+                      <span className="mono">{y.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          </div>
+        </section>
       </div>
+
+      {/* ===== Primary navigation ===== */}
+      <nav className="tabbar" aria-label="Primary">
+        {(
+          [
+            ["track", "Track"],
+            ["stats", "Insights"],
+            ["history", "History"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className="tabbar__item"
+            aria-current={view === id ? "page" : undefined}
+            onClick={() => setView(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 };
-
 export default App;
