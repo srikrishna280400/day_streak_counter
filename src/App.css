@@ -703,3 +703,14 @@
     padding: 0 0 var(--space-4);
   }
 }
+
+/* Mobile: lock page scroll when content fits; card scrolls only when its content overflows */
+@media (max-width: 767.98px) {
+  body {
+    overflow: hidden;
+  }
+  .card {
+    height: calc(100dvh - 4rem - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+}
