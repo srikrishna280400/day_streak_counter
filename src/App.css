@@ -703,3 +703,15 @@
     padding: 0 0 var(--space-4);
   }
 }
+
+/* Mobile: no page scroll. The card area scrolls only when its
+   content is taller than the viewport (tab bar is fixed below). */
+@media (max-width: 767.98px) {
+  body {
+    overflow: hidden;
+  }
+  .card {
+    height: calc(100dvh - 4rem - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+}
